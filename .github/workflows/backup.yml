@@ -1,0 +1,63 @@
+name: Daily Supabase backup
+
+# Runs every night at 23:45 IST (18:15 UTC) and saves all truck records
+# as JSON into the backup/ folder. Can also be run by hand from the Actions tab.
+on:
+  schedule:
+    - cron: "15 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://poalxabqfhkmqrwwcbey.supabase.co
+      # Publishable key (same one the dashboard uses). Can be overridden with a repo secret.
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY || 'sb_publishable_3q6E26KpCx5XBVgz7-TRJw_xK6uVezT' }}
+      TABLE: truck_operations
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all records from Supabase
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          echo "[]" > all.json
+          offset=0
+          while true; do
+            curl -sSf "$SUPABASE_URL/rest/v1/$TABLE?select=*&order=op_date.asc,created_at.asc&offset=$offset&limit=1000" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" > page.json
+            n=$(jq length page.json)
+            jq -s '.[0] + .[1]' all.json page.json > tmp.json && mv tmp.json all.json
+            [ "$n" -lt 1000 ] && break
+            offset=$((offset + 1000))
+          done
+          count=$(jq length all.json)
+          today=$(TZ=Asia/Kolkata date +%F)
+          now=$(date -u +%FT%TZ)
+          jq --arg t "$now" --arg tbl "$TABLE" --argjson c "$count" \
+            '{exported_at: $t, table: $tbl, count: $c, records: .}' all.json > "backup/dadri-backup_${today}.json"
+          cp "backup/dadri-backup_${today}.json" backup/latest.json
+          rm -f all.json page.json
+          echo "Backed up $count records to backup/dadri-backup_${today}.json"
+          echo "COUNT=$count" >> "$GITHUB_ENV"
+          echo "TODAY=$today" >> "$GITHUB_ENV"
+
+      - name: Commit backup
+        run: |
+          git config user.name "dadri-backup-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup/
+          if git diff --cached --quiet; then
+            echo "No changes since last backup."
+          else
+            git commit -m "Backup ${TODAY}: ${COUNT} records"
+            git push
+          fi
