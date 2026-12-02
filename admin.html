@@ -94,14 +94,21 @@
           <div><label>Operation</label>
             <select id="f_type"><option value="unloading">Unloading</option><option value="loading">Loading</option></select></div>
           <div><label>Truck No.</label><input id="f_truck" required placeholder="HR38XX1234" style="text-transform:uppercase" /></div>
-          <div><label>Depot</label><input id="f_depot" required list="depots" placeholder="Noida" /></div>
+          <div><label>Depot</label>
+            <select id="f_depot" required>
+              <option value="" disabled selected>Select depot</option>
+              <option value="RAJPURA">Rajpura</option>
+              <option value="HYDERABAD">Hyderabad</option>
+              <option value="MANDIDEEP">Mandideep</option>
+              <option value="BADDI NEW">Baddi New</option>
+              <option value="GHAZIABAD">Ghaziabad</option>
+            </select></div>
           <div><label>Cases</label><input type="number" id="f_cases" min="0" required placeholder="1100" /></div>
           <div><label>Manpower</label><input type="number" id="f_man" min="0" placeholder="8" /></div>
           <div><label>Contractor Name</label><input id="f_contractor" list="contractors" placeholder="Contractor" /></div>
           <div style="grid-column: span 2"><label>Remarks</label><input id="f_remarks" placeholder="Optional" /></div>
         </div>
-        <datalist id="depots"></datalist>
-        <datalist id="contractors"></datalist>
+                <datalist id="contractors"></datalist>
         <div class="form-actions">
           <button class="btn-primary" type="submit" id="saveBtn">💾 Save &amp; Push Live</button>
           <button class="btn-sec" type="button" id="cancelEdit" style="display:none">Cancel Edit</button>
@@ -202,9 +209,6 @@
   }
 
   async function loadDepots() {
-    const { data } = await sb.from(C.TABLE).select("depot").order("created_at", { ascending: false }).limit(500);
-    const uniq = [...new Set((data || []).map((d) => (d.depot || "").toUpperCase()).filter(Boolean))].sort();
-    $("depots").innerHTML = uniq.map((d) => `<option value="${esc(d)}">`).join("");
     const { data: cData } = await sb.from(C.TABLE).select("contractor_name").not("contractor_name", "is", null).order("created_at", { ascending: false }).limit(500);
     const cons = [...new Set((cData || []).map((d) => d.contractor_name.trim()).filter(Boolean))].sort();
     $("contractors").innerHTML = cons.map((d) => `<option value="${esc(d)}">`).join("");
@@ -242,6 +246,7 @@
   function resetForm() {
     editingId = null;
     $("opForm").reset();
+    [...$("f_depot").querySelectorAll("option[data-legacy]")].forEach((o) => o.remove());
     $("f_date").value = viewDay;
     $("formTitle").textContent = "➕ Add Truck";
     $("saveBtn").innerHTML = "💾 Save &amp; Push Live";
@@ -255,7 +260,13 @@
     $("f_date").value = r.op_date;
     $("f_type").value = r.operation_type;
     $("f_truck").value = r.truck_no;
-    $("f_depot").value = r.depot;
+    // Older records may have a depot outside the list – keep it selectable while editing
+    const dep = (r.depot || "").toUpperCase(), sel = $("f_depot");
+    [...sel.querySelectorAll("option[data-legacy]")].forEach((o) => o.remove());
+    if (dep && ![...sel.options].some((o) => o.value === dep)) {
+      const o = new Option(dep + " (old)", dep); o.setAttribute("data-legacy", ""); sel.add(o);
+    }
+    sel.value = dep;
     $("f_cases").value = r.cases;
     $("f_man").value = r.manpower ?? "";
     $("f_contractor").value = r.contractor_name || "";
