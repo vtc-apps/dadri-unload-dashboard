@@ -34,3 +34,9 @@ Rows are sorted with pending first, then running, then completed. When there are
 Served by GitHub Pages from the `main` branch root.
 
 Admin login: username `admin` (the panel maps it to `admin@vtcdadri.in` in Supabase Auth).
+
+## Code layout
+- `src/` – source: `dashboard.js`, `admin.js`, `common.js`, polyfills and the Supabase library.
+- `assets/build/` – built files the pages load. Rebuild with `tools/build.sh` (needs esbuild).
+  They are compiled for older engines (Chrome 58+), so TV browsers can run them.
+  No outside CDN is needed: everything is served from this site.

@@ -6,5 +6,5 @@ v = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d%H%M%S")
 (root / "version.json").write_text(json.dumps({"version": v}) + "\n")
 for f in ("index.html", "admin.html"):
     p = root / f
-    p.write_text(re.sub(r'(assets/(?:config|common)\.js)\?v=[^"]*', rf'\1?v={v}', p.read_text()))
+    p.write_text(re.sub(r'(assets/[\w/.-]+\.js)\?v=[^"]*', rf'\1?v={v}', p.read_text()))
 print("version", v)
