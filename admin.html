@@ -122,6 +122,8 @@
           <div><label>Export from</label><input type="date" id="exFrom" /></div>
           <div><label>to</label><input type="date" id="exTo" /></div>
           <button class="btn-sec" id="exportBtn">⬇ Export CSV</button>
+          <button class="btn-sec" id="exportXlsBtn">⬇ Export Excel</button>
+          <button class="btn-primary" id="backupBtn">💾 Full Backup (All Data)</button>
         </div>
       </div>
 
@@ -330,21 +332,105 @@
   $("viewDate").onchange = () => { viewDay = $("viewDate").value || todayIST(); if (!editingId) $("f_date").value = viewDay; load(); };
   $("todayBtn").onclick = () => { viewDay = todayIST(); $("viewDate").value = viewDay; if (!editingId) $("f_date").value = viewDay; load(); };
 
-  $("exportBtn").onclick = async () => {
+  // Fetch every row in a date range (or all rows), 1000 at a time
+  async function fetchAll(from, to) {
+    const out = [];
+    for (let i = 0; ; i += 1000) {
+      let q = sb.from(C.TABLE).select("*").order("op_date").order("created_at").range(i, i + 999);
+      if (from) q = q.gte("op_date", from);
+      if (to) q = q.lte("op_date", to);
+      const { data, error } = await q;
+      if (error) throw error;
+      out.push(...data);
+      if (data.length < 1000) return out;
+    }
+  }
+
+  const HEAD = ["Date","Operation","Truck","Depot","Cases","Start","End","Duration (HH:MM)","Manpower","Status","Remarks","Entered By","Last Updated"];
+  const toRow = (r) => [
+    r.op_date, r.operation_type, r.truck_no, r.depot, Number(r.cases) || 0, r.start_time ? hhmm(r.start_time) : "",
+    r.end_time ? hhmm(r.end_time) : "", r.status === "pending" ? "" : duration(r.start_time, r.end_time),
+    r.manpower ?? "", r.status, r.remarks || "", r.created_by || "",
+    new Date(r.updated_at).toLocaleString("en-GB", { timeZone: C.TIMEZONE }),
+  ];
+  const mins = (r) => (r.start_time && r.end_time ? (new Date(r.end_time) - new Date(r.start_time)) / 60000 : null);
+  const asHHMM = (m) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`);
+
+  function summarise(data, keyFn, label) {
+    const g = new Map();
+    data.forEach((r) => { const k = keyFn(r); if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+    const rowsOut = [[label, "Trucks", "Total Cases", "Completed", "Running", "Pending", "Avg Time (HH:MM)", "Avg Manpower"]];
+    [...g.keys()].sort().forEach((k) => {
+      const list = g.get(k), d = list.map(mins).filter((x) => x != null), mp = list.map((r) => r.manpower).filter((x) => x != null);
+      rowsOut.push([k, list.length, list.reduce((s, r) => s + (Number(r.cases) || 0), 0),
+        list.filter((r) => r.status === "completed").length, list.filter((r) => r.status === "running").length,
+        list.filter((r) => r.status === "pending").length,
+        d.length ? asHHMM(d.reduce((a, b) => a + b, 0) / d.length) : "",
+        mp.length ? Math.round((mp.reduce((a, b) => a + b, 0) / mp.length) * 10) / 10 : ""]);
+    });
+    return rowsOut;
+  }
+
+  function loadXLSX() {
+    if (window.XLSX) return Promise.resolve();
+    const srcs = ["https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+                  "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"];
+    const tryLoad = (i) => new Promise((res, rej) => {
+      if (i >= srcs.length) return rej(new Error("Could not load Excel library – use Export CSV"));
+      const sc = document.createElement("script");
+      sc.src = srcs[i]; sc.onload = res; sc.onerror = () => tryLoad(i + 1).then(res, rej);
+      document.head.appendChild(sc);
+    });
+    return tryLoad(0);
+  }
+
+  async function downloadExcel(data, fileName) {
+    await loadXLSX();
+    const wb = XLSX.utils.book_new();
+    const add = (aoa, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, name); };
+    add([HEAD, ...data.map(toRow)], "All Records", [11, 10, 13, 14, 8, 7, 7, 10, 9, 11, 22, 20, 18]);
+    add(summarise(data, (r) => r.op_date, "Date"), "Daily Summary", [12, 8, 11, 10, 8, 8, 14, 12]);
+    add(summarise(data, (r) => (r.depot || "").toUpperCase(), "Depot"), "Depot Summary", [16, 8, 11, 10, 8, 8, 14, 12]);
+    XLSX.writeFile(wb, fileName);
+  }
+
+  async function withBusy(btn, fn) {
+    const label = btn.innerHTML; btn.disabled = true; btn.innerHTML = "⏳ Preparing…";
+    try { await fn(); } catch (e) { toast("Download failed: " + e.message, true); }
+    finally { btn.disabled = false; btn.innerHTML = label; }
+  }
+
+  $("exportBtn").onclick = () => withBusy($("exportBtn"), async () => {
     const from = $("exFrom").value, to = $("exTo").value;
     if (!from || !to) return toast("Pick a date range", true);
-    const { data, error } = await sb.from(C.TABLE).select("*").gte("op_date", from).lte("op_date", to).order("op_date").order("created_at");
-    if (error) return toast(error.message, true);
-    const head = ["Date","Operation","Truck","Depot","Cases","Start","End","Duration","Manpower","Status","Remarks","Entered By"];
+    const data = await fetchAll(from, to);
     const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [head.join(",")].concat((data || []).map((r) => [
-      r.op_date, r.operation_type, r.truck_no, r.depot, r.cases, hhmm(r.start_time), hhmm(r.end_time),
-      r.status === "pending" ? "" : duration(r.start_time, r.end_time), r.manpower ?? "", r.status, r.remarks, r.created_by,
-    ].map(csvCell).join(",")));
-    const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv" });
+    const lines = [HEAD.map(csvCell).join(",")].concat(data.map((r) => toRow(r).map(csvCell).join(",")));
+    const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `dadri-truck-ops_${from}_to_${to}.csv`; a.click();
-  };
+    toast(`Exported ${data.length} records`);
+  });
+
+  $("exportXlsBtn").onclick = () => withBusy($("exportXlsBtn"), async () => {
+    const from = $("exFrom").value, to = $("exTo").value;
+    if (!from || !to) return toast("Pick a date range", true);
+    const data = await fetchAll(from, to);
+    await downloadExcel(data, `dadri-truck-ops_${from}_to_${to}.xlsx`);
+    toast(`Exported ${data.length} records`);
+  });
+
+  // Complete backup: every record ever saved, as Excel + raw JSON
+  $("backupBtn").onclick = () => withBusy($("backupBtn"), async () => {
+    const data = await fetchAll();
+    const stamp = todayIST();
+    await downloadExcel(data, `dadri-FULL-BACKUP_${stamp}.xlsx`);
+    const json = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), table: C.TABLE, count: data.length, records: data }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(json); a.download = `dadri-FULL-BACKUP_${stamp}.json`;
+    setTimeout(() => a.click(), 600);
+    toast(`Backup ready: ${data.length} records`);
+  });
 
   // Keep admin list in sync if another admin makes changes
   subscribe(() => load());
