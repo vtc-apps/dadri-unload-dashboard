@@ -118,20 +118,23 @@
     let ch = null, retry = null, n = 0;
     const connect = () => {
       clearTimeout(retry);
-      if (ch) sb.removeChannel(ch);
-      ch = sb.channel("truck-ops-live-" + ++n)
+      const id = ++n;
+      const old = ch;
+      ch = null;
+      if (old) sb.removeChannel(old); // its CLOSED callback is ignored below
+      ch = sb.channel("truck-ops-live-" + id)
         .on("postgres_changes", { event: "*", schema: "public", table: C.TABLE }, onChange)
         .subscribe((status) => {
+          if (id !== n) return; // status from an old, replaced channel
           onStatus && onStatus(status);
           if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
             clearTimeout(retry);
-            retry = setTimeout(connect, 5000);
+            retry = setTimeout(connect, 10000);
           }
         });
     };
     connect();
-    const wake = () => { if (document.visibilityState === "visible") connect(); };
-    document.addEventListener("visibilitychange", wake);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") connect(); });
     window.addEventListener("online", connect);
     return { reconnect: connect };
   }

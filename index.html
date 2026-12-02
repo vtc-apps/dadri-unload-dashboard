@@ -155,8 +155,8 @@
 <div class="err" id="err"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261202064212"></script>
-<script src="assets/common.js?v=20261202064212"></script>
+<script src="assets/config.js?v=20261202064734"></script>
+<script src="assets/common.js?v=20261202064734"></script>
 <script>
 (function () {
   const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe, watchVersion } = window.App;
@@ -234,11 +234,13 @@
       if (!fixedDate) day = todayIST();
       rows = await fetchDay(day);
       $("err").style.display = "none";
+      lastOk = Date.now(); updateDot();
       $("updated").textContent = "· updated " + new Date().toLocaleTimeString("en-GB", { timeZone: window.App.C.TIMEZONE, hour12: false });
       render();
     } catch (e) {
       $("err").textContent = "Connection issue – retrying…";
       $("err").style.display = "block";
+      updateDot();
     }
   }
 
@@ -257,9 +259,14 @@
     render();
   }
 
+  // Live dot is green while data is fresh — via instant realtime updates, or via the
+  // regular refresh when the network blocks realtime (some office/TV networks do).
+  let realtimeOk = false, lastOk = 0;
+  function updateDot() { $("liveDot").classList.toggle("off", !(realtimeOk || Date.now() - lastOk < 30000)); }
   subscribe(onChange, (status) => {
-    $("liveDot").classList.toggle("off", status !== "SUBSCRIBED");
-    if (status === "SUBSCRIBED") load(); // resync after (re)connect
+    realtimeOk = status === "SUBSCRIBED";
+    updateDot();
+    if (realtimeOk) load(); // resync after (re)connect
   });
 
   // Clock + running timers, every second
@@ -268,7 +275,9 @@
     if (!fixedDate && todayIST() !== day) load(); // midnight rollover
   }, 1000);
   setInterval(render, 30000);           // refresh running durations
-  setInterval(load, 15000);             // backup refresh every 15 s, even if live updates drop
+  // Regular refresh: every 5 s when realtime is unavailable, every 20 s when it works
+  let tick = 0;
+  setInterval(() => { tick++; if (!realtimeOk || tick % 4 === 0) load(); else updateDot(); }, 5000);
   watchVersion();                       // auto-reload when a new version is deployed
   setInterval(() => { if ((render.pages || 1) > 1) { page++; render(); } }, PAGE_SECONDS * 1000);
   window.addEventListener("resize", render);
