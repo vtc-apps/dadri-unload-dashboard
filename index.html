@@ -74,6 +74,8 @@
   td.status.completed .dot { background: var(--green); }
   @keyframes blink { 50% { opacity: .3; } }
   .empty { text-align: center; color: var(--muted); font-size: 1.5em; padding: 2em 0; }
+  .updated { font-size: .45em; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: .4em; }
+  body.history .updated { display: none; }
   .head-actions { display: flex; align-items: center; gap: .6em; }
   .hbtn { font: inherit; font-size: .62em; font-weight: 600; cursor: pointer; border-radius: .4em; padding: .25em .7em; border: 1px solid var(--line); background: #f3f6fa; color: var(--navy); }
   .hbtn:hover { background: #e3ebf5; }
@@ -107,7 +109,7 @@
 </header>
 
 <main>
-  <div class="subtitle"><span class="live-dot off" id="liveDot"></span> <span id="subText">LIVE OPERATION STATUS</span></div>
+  <div class="subtitle"><span class="live-dot off" id="liveDot"></span> <span id="subText">LIVE OPERATION STATUS</span><span class="updated" id="updated"></span></div>
 
   <section class="kpis">
     <div class="kpi"><div class="label" id="kTrucksLabel">Truck Today</div><div class="value" id="kTrucks">0</div></div>
@@ -153,11 +155,11 @@
 <div class="err" id="err"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js"></script>
-<script src="assets/common.js"></script>
+<script src="assets/config.js?v=20261202064212"></script>
+<script src="assets/common.js?v=20261202064212"></script>
 <script>
 (function () {
-  const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe } = window.App;
+  const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe, watchVersion } = window.App;
 
   // ?date=YYYY-MM-DD shows a past day; otherwise follows today (IST) and rolls over at midnight
   const params = new URLSearchParams(location.search);
@@ -232,6 +234,7 @@
       if (!fixedDate) day = todayIST();
       rows = await fetchDay(day);
       $("err").style.display = "none";
+      $("updated").textContent = "· updated " + new Date().toLocaleTimeString("en-GB", { timeZone: window.App.C.TIMEZONE, hour12: false });
       render();
     } catch (e) {
       $("err").textContent = "Connection issue – retrying…";
@@ -265,7 +268,8 @@
     if (!fixedDate && todayIST() !== day) load(); // midnight rollover
   }, 1000);
   setInterval(render, 30000);           // refresh running durations
-  setInterval(load, 5 * 60000);         // safety resync
+  setInterval(load, 15000);             // backup refresh every 15 s, even if live updates drop
+  watchVersion();                       // auto-reload when a new version is deployed
   setInterval(() => { if ((render.pages || 1) > 1) { page++; render(); } }, PAGE_SECONDS * 1000);
   window.addEventListener("resize", render);
 

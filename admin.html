@@ -186,11 +186,11 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js"></script>
-<script src="assets/common.js"></script>
+<script src="assets/config.js?v=20261202064212"></script>
+<script src="assets/common.js?v=20261202064212"></script>
 <script>
 (function () {
-  const { sb, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe } = window.App;
+  const { sb, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe, watchVersion } = window.App;
   const $ = (id) => document.getElementById(id);
   let rows = [];
   let editingId = null;
@@ -470,6 +470,8 @@
 
   // Keep admin list in sync if another admin makes changes
   subscribe(() => load());
+  setInterval(() => { if ($("appView").style.display !== "none") load(); }, 30000);
+  watchVersion();
   setInterval(() => { if (rows.some((r) => r.status === "running")) render(); }, 30000);
 
   // ---------- BOOT ----------

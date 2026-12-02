@@ -112,12 +112,46 @@
   }
 
   // Subscribe to every insert/update/delete on the table
+  // Realtime subscription that reconnects by itself if the connection drops
+  // (TV sleep, Wi-Fi blip, laptop lid closed …).
   function subscribe(onChange, onStatus) {
-    return sb
-      .channel("truck-ops-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: C.TABLE }, onChange)
-      .subscribe((status) => onStatus && onStatus(status));
+    let ch = null, retry = null, n = 0;
+    const connect = () => {
+      clearTimeout(retry);
+      if (ch) sb.removeChannel(ch);
+      ch = sb.channel("truck-ops-live-" + ++n)
+        .on("postgres_changes", { event: "*", schema: "public", table: C.TABLE }, onChange)
+        .subscribe((status) => {
+          onStatus && onStatus(status);
+          if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+            clearTimeout(retry);
+            retry = setTimeout(connect, 5000);
+          }
+        });
+    };
+    connect();
+    const wake = () => { if (document.visibilityState === "visible") connect(); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", connect);
+    return { reconnect: connect };
   }
 
-  window.App = { sb, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe };
+  // Reload the page automatically when a new version is published to GitHub,
+  // so a TV left running never stays on old code.
+  function watchVersion(everyMs = 120000) {
+    let current = null;
+    const check = async () => {
+      try {
+        const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        const v = (await r.json()).version;
+        if (current && v && v !== current) location.reload();
+        current = current || v;
+      } catch (e) { /* offline – try next time */ }
+    };
+    check();
+    setInterval(check, everyMs);
+  }
+
+  window.App = { sb, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe, watchVersion };
 })();
