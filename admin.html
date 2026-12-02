@@ -97,18 +97,16 @@
           <div><label>Depot</label><input id="f_depot" required list="depots" placeholder="Noida" /></div>
           <div><label>Cases</label><input type="number" id="f_cases" min="0" required placeholder="1100" /></div>
           <div><label>Manpower</label><input type="number" id="f_man" min="0" placeholder="8" /></div>
-          <div><label>Status</label>
-            <select id="f_status"><option value="pending">Pending</option><option value="running">Running</option><option value="completed">Completed</option></select></div>
-          <div><label>Start Time</label><input type="time" id="f_start" /></div>
-          <div><label>End Time</label><input type="time" id="f_end" /></div>
+          <div><label>Contractor Name</label><input id="f_contractor" list="contractors" placeholder="Contractor" /></div>
           <div style="grid-column: span 2"><label>Remarks</label><input id="f_remarks" placeholder="Optional" /></div>
         </div>
         <datalist id="depots"></datalist>
+        <datalist id="contractors"></datalist>
         <div class="form-actions">
           <button class="btn-primary" type="submit" id="saveBtn">💾 Save &amp; Push Live</button>
           <button class="btn-sec" type="button" id="cancelEdit" style="display:none">Cancel Edit</button>
         </div>
-        <p class="muted" style="margin:10px 0 0">Tip: choose <b>Running</b> without a start time and it starts now; choose <b>Completed</b> without an end time and it ends now.</p>
+        <p class="muted" style="margin:10px 0 0">New trucks are added as <b>Pending</b>. Press <b>▶ Start</b> and <b>✔ Complete</b> in the list below and the current time is recorded automatically. Contractor name is for records only and is not shown on the TV dashboard.</p>
       </form>
     </section>
 
@@ -137,7 +135,7 @@
 
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Truck</th><th>Type</th><th>Depot</th><th>Cases</th><th>Start</th><th>End</th><th>Time</th><th>Manpower</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Truck</th><th>Type</th><th>Depot</th><th>Contractor</th><th>Cases</th><th>Start</th><th>End</th><th>Time</th><th>Manpower</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody id="list"></tbody>
         </table>
         <p class="muted" id="emptyList" style="text-align:center;padding:16px;display:none">No trucks for this date yet.</p>
@@ -207,6 +205,9 @@
     const { data } = await sb.from(C.TABLE).select("depot").order("created_at", { ascending: false }).limit(500);
     const uniq = [...new Set((data || []).map((d) => (d.depot || "").toUpperCase()).filter(Boolean))].sort();
     $("depots").innerHTML = uniq.map((d) => `<option value="${esc(d)}">`).join("");
+    const { data: cData } = await sb.from(C.TABLE).select("contractor_name").not("contractor_name", "is", null).order("created_at", { ascending: false }).limit(500);
+    const cons = [...new Set((cData || []).map((d) => d.contractor_name.trim()).filter(Boolean))].sort();
+    $("contractors").innerHTML = cons.map((d) => `<option value="${esc(d)}">`).join("");
   }
 
   function render() {
@@ -220,6 +221,7 @@
         <td><b>${esc(r.truck_no)}</b></td>
         <td>${r.operation_type === "loading" ? "Loading" : "Unloading"}</td>
         <td>${esc((r.depot || "").toUpperCase())}</td>
+        <td>${esc(r.contractor_name || "--")}</td>
         <td>${fmtNum(r.cases)}</td>
         <td>${hhmm(r.start_time)}</td>
         <td>${hhmm(r.end_time)}</td>
@@ -229,6 +231,7 @@
         <td><div class="row-actions">
           ${r.status === "pending" ? `<button class="btn-sm btn-start" data-act="start" data-id="${r.id}">▶ Start</button>` : ""}
           ${r.status === "running" ? `<button class="btn-sm btn-done" data-act="done" data-id="${r.id}">✔ Complete</button>` : ""}
+          ${r.status !== "pending" ? `<button class="btn-sm btn-sec" data-act="undo" data-id="${r.id}" title="Undo last Start/Complete">↺ Undo</button>` : ""}
           <button class="btn-sm btn-sec" data-act="edit" data-id="${r.id}">✎ Edit</button>
           <button class="btn-sm btn-del" data-act="del" data-id="${r.id}">🗑</button>
         </div></td>
@@ -255,9 +258,7 @@
     $("f_depot").value = r.depot;
     $("f_cases").value = r.cases;
     $("f_man").value = r.manpower ?? "";
-    $("f_status").value = r.status;
-    $("f_start").value = r.start_time ? hhmm(r.start_time) : "";
-    $("f_end").value = r.end_time ? hhmm(r.end_time) : "";
+    $("f_contractor").value = r.contractor_name || "";
     $("f_remarks").value = r.remarks || "";
     $("formTitle").textContent = "✎ Edit Truck " + r.truck_no;
     $("saveBtn").innerHTML = "💾 Update &amp; Push Live";
@@ -269,15 +270,6 @@
   $("opForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const date = $("f_date").value;
-    const status = $("f_status").value;
-    let start = toISO(date, $("f_start").value);
-    let end = toISO(date, $("f_end").value);
-    const nowIso = new Date().toISOString();
-    if (status !== "pending" && !start) start = nowIso;
-    if (status === "completed" && !end) end = nowIso;
-    if (status === "pending") { start = start || null; end = null; }
-    if (status === "running") end = null;
-    if (start && end && new Date(end) < new Date(start)) return toast("End time is before start time", true);
 
     const rec = {
       op_date: date,
@@ -286,11 +278,12 @@
       depot: $("f_depot").value.trim().toUpperCase(),
       cases: Number($("f_cases").value || 0),
       manpower: $("f_man").value === "" ? null : Number($("f_man").value),
-      status, start_time: start, end_time: end,
+      contractor_name: $("f_contractor").value.trim() || null,
       remarks: $("f_remarks").value.trim() || null,
     };
     $("saveBtn").disabled = true;
-    const q = editingId ? sb.from(C.TABLE).update(rec).eq("id", editingId) : sb.from(C.TABLE).insert(rec);
+    // Times and status are only set by the Start / Complete buttons
+    const q = editingId ? sb.from(C.TABLE).update(rec).eq("id", editingId) : sb.from(C.TABLE).insert({ ...rec, status: "pending" });
     const { error } = await q;
     $("saveBtn").disabled = false;
     if (error) return toast("Save failed: " + error.message, true);
@@ -324,8 +317,13 @@
       patch = { status: "running", start_time: new Date().toISOString(), manpower: man };
     }
     if (act === "done") patch = { status: "completed", end_time: new Date().toISOString() };
+    if (act === "undo") {
+      const back = r.status === "completed" ? "Running (end time cleared)" : "Pending (start time cleared)";
+      if (!confirm(`Move ${r.truck_no} back to ${back}?`)) return;
+      patch = r.status === "completed" ? { status: "running", end_time: null } : { status: "pending", start_time: null, end_time: null };
+    }
     const { error } = await sb.from(C.TABLE).update(patch).eq("id", r.id);
-    error ? toast(error.message, true) : (toast(act === "start" ? "Started" : "Completed"), load());
+    error ? toast(error.message, true) : (toast({ start: "Started", done: "Completed", undo: "Undone" }[act]), load());
   });
 
   // ---------- DATE / EXPORT ----------
@@ -346,9 +344,9 @@
     }
   }
 
-  const HEAD = ["Date","Operation","Truck","Depot","Cases","Start","End","Duration (HH:MM)","Manpower","Status","Remarks","Entered By","Last Updated"];
+  const HEAD = ["Date","Operation","Truck","Depot","Contractor","Cases","Start","End","Duration (HH:MM)","Manpower","Status","Remarks","Entered By","Last Updated"];
   const toRow = (r) => [
-    r.op_date, r.operation_type, r.truck_no, r.depot, Number(r.cases) || 0, r.start_time ? hhmm(r.start_time) : "",
+    r.op_date, r.operation_type, r.truck_no, r.depot, r.contractor_name || "", Number(r.cases) || 0, r.start_time ? hhmm(r.start_time) : "",
     r.end_time ? hhmm(r.end_time) : "", r.status === "pending" ? "" : duration(r.start_time, r.end_time),
     r.manpower ?? "", r.status, r.remarks || "", r.created_by || "",
     new Date(r.updated_at).toLocaleString("en-GB", { timeZone: C.TIMEZONE }),
@@ -388,9 +386,10 @@
     await loadXLSX();
     const wb = XLSX.utils.book_new();
     const add = (aoa, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, name); };
-    add([HEAD, ...data.map(toRow)], "All Records", [11, 10, 13, 14, 8, 7, 7, 10, 9, 11, 22, 20, 18]);
+    add([HEAD, ...data.map(toRow)], "All Records", [11, 10, 13, 14, 18, 8, 7, 7, 10, 9, 11, 22, 20, 18]);
     add(summarise(data, (r) => r.op_date, "Date"), "Daily Summary", [12, 8, 11, 10, 8, 8, 14, 12]);
     add(summarise(data, (r) => (r.depot || "").toUpperCase(), "Depot"), "Depot Summary", [16, 8, 11, 10, 8, 8, 14, 12]);
+    add(summarise(data, (r) => r.contractor_name || "(not entered)", "Contractor"), "Contractor Summary", [20, 8, 11, 10, 8, 8, 14, 12]);
     XLSX.writeFile(wb, fileName);
   }
 
