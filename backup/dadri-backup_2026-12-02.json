@@ -1,0 +1,39 @@
+{
+  "exported_at": "2026-12-02T06:17:25Z",
+  "table": "truck_operations",
+  "count": 2,
+  "records": [
+    {
+      "id": "df39b6ab-603b-42c5-9871-d88fb609411f",
+      "op_date": "2026-12-02",
+      "operation_type": "unloading",
+      "truck_no": "UK10BK1095",
+      "depot": "MANDIDEEP",
+      "cases": 1270,
+      "start_time": "2026-12-02T05:52:53.694+00:00",
+      "end_time": "2026-12-02T05:53:01.303+00:00",
+      "manpower": 5,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-02T05:51:51.999839+00:00",
+      "updated_at": "2026-12-02T05:53:01.534048+00:00"
+    },
+    {
+      "id": "f4cd73bb-680b-4c34-afff-ab46c816927b",
+      "op_date": "2026-12-02",
+      "operation_type": "unloading",
+      "truck_no": "UP12BT5621",
+      "depot": "BADDI",
+      "cases": 870,
+      "start_time": "2026-12-02T05:55:00+00:00",
+      "end_time": null,
+      "manpower": 6,
+      "status": "running",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-02T05:55:15.546786+00:00",
+      "updated_at": "2026-12-02T05:56:04.131361+00:00"
+    }
+  ]
+}
