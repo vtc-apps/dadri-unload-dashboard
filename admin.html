@@ -66,7 +66,7 @@
   <div class="card login">
     <h2>VTC Dadri · Admin Login</h2>
     <form id="loginForm">
-      <div class="field"><label>Email</label><input type="email" id="email" required autocomplete="username" /></div>
+      <div class="field"><label>Username</label><input type="text" id="email" required autocomplete="username" placeholder="admin" autocapitalize="none" /></div>
       <div class="field"><label>Password</label><input type="password" id="password" required autocomplete="current-password" /></div>
       <button class="btn-primary" style="width:100%;justify-content:center" type="submit">Login</button>
       <p class="muted" id="loginMsg" style="text-align:center;margin-top:10px"></p>
@@ -173,7 +173,7 @@
     }
     $("loginView").style.display = "none";
     $("appView").style.display = "block";
-    $("who").textContent = session.user.email;
+    $("who").textContent = session.user.email.replace("@vtcdadri.in", "");
     resetForm();
     $("viewDate").value = viewDay;
     $("exFrom").value = viewDay; $("exTo").value = viewDay;
@@ -185,7 +185,10 @@
   $("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("loginMsg").textContent = "Signing in…";
-    const { data, error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    let user = $("email").value.trim().toLowerCase();
+    if (!user.includes("@")) user += "@vtcdadri.in"; // "admin" -> admin@vtcdadri.in
+    const { data, error } = await sb.auth.signInWithPassword({ email: user, password: $("password").value });
+    if (error && /invalid/i.test(error.message)) { $("loginMsg").textContent = "Wrong username or password"; return; }
     if (error) { $("loginMsg").textContent = error.message; return; }
     $("loginMsg").textContent = "";
     showApp(data.session);

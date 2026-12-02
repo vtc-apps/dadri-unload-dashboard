@@ -32,3 +32,5 @@ Rows are sorted with pending first, then running, then completed. When there are
 
 ## Hosting
 Served by GitHub Pages from the `main` branch root.
+
+Admin login: username `admin` (the panel maps it to `admin@vtcdadri.in` in Supabase Auth).
