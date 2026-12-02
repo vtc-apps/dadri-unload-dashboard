@@ -74,6 +74,26 @@
   td.status.completed .dot { background: var(--green); }
   @keyframes blink { 50% { opacity: .3; } }
   .empty { text-align: center; color: var(--muted); font-size: 1.5em; padding: 2em 0; }
+  .head-actions { display: flex; align-items: center; gap: .6em; }
+  .hbtn { font: inherit; font-size: .62em; font-weight: 600; cursor: pointer; border-radius: .4em; padding: .25em .7em; border: 1px solid var(--line); background: #f3f6fa; color: var(--navy); }
+  .hbtn:hover { background: #e3ebf5; }
+  .hbtn.live { background: var(--green); color: #fff; border-color: var(--green); }
+  body.history .subtitle { color: #8a4b00; }
+  body.history .live-dot { display: none; }
+  body.history header { background: linear-gradient(180deg, #5b6470, #3d4651); }
+  .hist-tag { display: none; font-size: .5em; background: #ffb020; color: #3a2500; padding: .15em .5em; border-radius: .3em; margin-left: .5em; vertical-align: middle; }
+  body.history .hist-tag { display: inline-block; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,25,40,.45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: .6em; width: min(30em, 92vw); max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); font-size: .8em; }
+  .modal h3 { margin: 0; padding: .7em 1em; background: var(--navy); color: #fff; border-radius: .6em .6em 0 0; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .modal h3 button { background: none; border: 0; color: #fff; font-size: 1.2em; cursor: pointer; }
+  .modal .pick { padding: .7em 1em; display: flex; gap: .5em; align-items: center; border-bottom: 1px solid var(--line); }
+  .modal .pick input { font: inherit; padding: .3em .5em; border: 1px solid var(--line); border-radius: .3em; flex: 1; }
+  .modal ul { list-style: none; margin: 0; padding: .3em 0; overflow: auto; }
+  .modal li { display: flex; justify-content: space-between; padding: .55em 1em; cursor: pointer; border-bottom: 1px solid #eef2f6; }
+  .modal li:hover { background: #eef4fb; }
+  .modal li .meta { color: var(--muted); }
   .err { position: fixed; bottom: .6em; right: .8em; background: #b00020; color: #fff; padding: .4em .8em; border-radius: .4em; font-size: .9em; display: none; }
 </style>
 </head>
@@ -81,16 +101,16 @@
 <header>
   <h1 id="title">VTC DADRI – DAILY UNLOADING &amp; LOADING CONTROL TOWER</h1>
   <div class="right">
-    <div class="date" id="date">--</div>
+    <div class="date"><span id="date">--</span></div>
     <div class="clock" id="clock">--</div>
   </div>
 </header>
 
 <main>
-  <div class="subtitle"><span class="live-dot off" id="liveDot"></span> LIVE OPERATION STATUS</div>
+  <div class="subtitle"><span class="live-dot off" id="liveDot"></span> <span id="subText">LIVE OPERATION STATUS</span></div>
 
   <section class="kpis">
-    <div class="kpi"><div class="label">Truck Today</div><div class="value" id="kTrucks">0</div></div>
+    <div class="kpi"><div class="label" id="kTrucksLabel">Truck Today</div><div class="value" id="kTrucks">0</div></div>
     <div class="kpi"><div class="label">Total Case</div><div class="value" id="kCases">0</div></div>
     <div class="kpi completed"><div class="label">Completed</div><div class="value" id="kDone">0</div></div>
     <div class="kpi running"><div class="label">In Process</div><div class="value" id="kRun">0</div></div>
@@ -100,7 +120,13 @@
   <section class="panel">
     <div class="panel-head">
       <span>🚚 TRUCK OPERATION STATUS</span>
-      <span class="pager" id="pager"></span>
+      <span class="head-actions">
+        <span class="pager" id="pager"></span>
+        <button class="hbtn" id="prevDayBtn" title="Previous day" style="display:none">◀</button>
+        <button class="hbtn" id="nextDayBtn" title="Next day" style="display:none">▶</button>
+        <button class="hbtn" id="histBtn">📅 Previous Data</button>
+        <button class="hbtn live" id="liveBtn" style="display:none">● Back to Live</button>
+      </span>
     </div>
     <div class="table-wrap" id="wrap">
       <table>
@@ -117,6 +143,13 @@
     </div>
   </section>
 </main>
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3>📅 Previous Data <button id="closeModal" aria-label="Close">✕</button></h3>
+    <div class="pick"><input type="date" id="pickDate" /><button class="hbtn" id="goDate">Show</button></div>
+    <ul id="dayList"><li class="meta">Loading…</li></ul>
+  </div>
+</div>
 <div class="err" id="err"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -124,12 +157,14 @@
 <script src="assets/common.js"></script>
 <script>
 (function () {
-  const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe } = window.App;
+  const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe } = window.App;
 
   // ?date=YYYY-MM-DD shows a past day; otherwise follows today (IST) and rolls over at midnight
   const params = new URLSearchParams(location.search);
-  const fixedDate = params.get("date");
+  let fixedDate = params.get("date") && params.get("date") !== todayIST() ? params.get("date") : null; // null = live (today)
   let day = fixedDate || todayIST();
+  let histTimer = null;
+  const HIST_TIMEOUT_MIN = 3; // TV goes back to live after 3 minutes on old data
   let rows = [];
   let page = 0;
   let recentlyChanged = new Set();
@@ -212,7 +247,7 @@
       rows = rows.filter((r) => r.id !== old.id);
     } else if (rec) {
       rows = rows.filter((r) => r.id !== rec.id);
-      if (rec.op_date === day) rows.push(rec);
+      if (belongsTo(rec, day)) rows.push(rec);
       recentlyChanged.add(rec.id);
       setTimeout(() => { recentlyChanged.delete(rec.id); render(); }, 4000);
     }
@@ -233,6 +268,58 @@
   setInterval(load, 5 * 60000);         // safety resync
   setInterval(() => { if ((render.pages || 1) > 1) { page++; render(); } }, PAGE_SECONDS * 1000);
   window.addEventListener("resize", render);
+
+  // ---------- PREVIOUS DATA ----------
+  const shift = (ymd, n) => { const d = new Date(`${ymd}T12:00:00+05:30`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+  function setMode() {
+    const hist = !!fixedDate;
+    document.body.classList.toggle("history", hist);
+    $("subText").textContent = hist ? `PREVIOUS DATA – ${prettyDate(day)}` : "LIVE OPERATION STATUS";
+    $("kTrucksLabel").textContent = hist ? "Trucks" : "Truck Today";
+    $("liveBtn").style.display = hist ? "" : "none";
+    $("prevDayBtn").style.display = $("nextDayBtn").style.display = hist ? "" : "none";
+    const url = new URL(location.href);
+    hist ? url.searchParams.set("date", day) : url.searchParams.delete("date");
+    history.replaceState(null, "", url);
+    clearTimeout(histTimer);
+    if (hist) histTimer = setTimeout(() => showDate(null), HIST_TIMEOUT_MIN * 60000);
+  }
+
+  function showDate(ymd) {
+    const today = todayIST();
+    fixedDate = ymd && ymd < today ? ymd : null;
+    day = fixedDate || today;
+    page = 0;
+    $("modal").classList.remove("show");
+    setMode();
+    load();
+  }
+
+  async function openPicker() {
+    $("modal").classList.add("show");
+    const yest = shift(todayIST(), -1);
+    $("pickDate").max = yest;
+    $("pickDate").value = fixedDate || yest;
+    $("dayList").innerHTML = '<li class="meta">Loading…</li>';
+    try {
+      const days = (await recentDays(60)).filter((d) => d.date < todayIST());
+      $("dayList").innerHTML = days.length
+        ? days.map((d) => `<li data-d="${d.date}"><b>${prettyDate(d.date)}</b><span class="meta">${d.trucks} truck${d.trucks === 1 ? "" : "s"} · ${fmtNum(d.cases)} cases</span></li>`).join("")
+        : '<li class="meta">No previous data yet.</li>';
+    } catch (e) { $("dayList").innerHTML = '<li class="meta">Could not load dates.</li>'; }
+  }
+
+  $("histBtn").onclick = openPicker;
+  $("closeModal").onclick = () => $("modal").classList.remove("show");
+  $("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.remove("show"); };
+  $("dayList").onclick = (e) => { const li = e.target.closest("li[data-d]"); if (li) showDate(li.dataset.d); };
+  $("goDate").onclick = () => $("pickDate").value && showDate($("pickDate").value);
+  $("liveBtn").onclick = () => showDate(null);
+  $("prevDayBtn").onclick = () => showDate(shift(day, -1));
+  $("nextDayBtn").onclick = () => showDate(shift(day, 1));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("modal").classList.remove("show"); });
+  setMode();
 
   load();
 })();

@@ -222,7 +222,7 @@
     $("emptyList").style.display = sorted.length ? "none" : "block";
     $("list").innerHTML = sorted.map((r) => `
       <tr>
-        <td><b>${esc(r.truck_no)}</b></td>
+        <td><b>${esc(r.truck_no)}</b>${r.op_date !== viewDay ? `<br><small class="muted">from ${r.op_date}</small>` : ""}</td>
         <td>${r.operation_type === "loading" ? "Loading" : "Unloading"}</td>
         <td>${esc((r.depot || "").toUpperCase())}</td>
         <td>${esc(r.contractor_name || "--")}</td>
@@ -237,7 +237,6 @@
           ${r.status === "running" ? `<button class="btn-sm btn-done" data-act="done" data-id="${r.id}">✔ Complete</button>` : ""}
           ${r.status !== "pending" ? `<button class="btn-sm btn-sec" data-act="undo" data-id="${r.id}" title="Undo last Start/Complete">↺ Undo</button>` : ""}
           <button class="btn-sm btn-sec" data-act="edit" data-id="${r.id}">✎ Edit</button>
-          <button class="btn-sm btn-del" data-act="del" data-id="${r.id}">🗑</button>
         </div></td>
       </tr>`).join("");
   }
@@ -312,11 +311,6 @@
     if (!r) return;
     const act = b.dataset.act;
     if (act === "edit") return fillForm(r);
-    if (act === "del") {
-      if (!confirm(`Delete truck ${r.truck_no}? This removes the record.`)) return;
-      const { error } = await sb.from(C.TABLE).delete().eq("id", r.id);
-      return error ? toast(error.message, true) : (toast("Deleted"), load());
-    }
     let patch;
     if (act === "start") {
       let man = r.manpower;

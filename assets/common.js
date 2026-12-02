@@ -70,10 +70,45 @@
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  // Start of a day in IST as ISO timestamp
+  const dayStartISO = (ymd) => new Date(`${ymd}T00:00:00+05:30`).toISOString();
+
+  // Does a record belong on the screen for this day?
+  // Today's view also carries over trucks from earlier days that are still
+  // pending/running, or that were completed today (e.g. started before midnight).
+  function belongsTo(r, ymd) {
+    if (!r || r.deleted_at) return false;
+    if (r.op_date === ymd) return true;
+    if (ymd !== todayIST() || r.op_date > ymd) return false;
+    return r.status !== "completed" || (r.end_time && new Date(r.end_time) >= new Date(dayStartISO(ymd)));
+  }
+
   async function fetchDay(ymd) {
-    const { data, error } = await sb.from(C.TABLE).select("*").eq("op_date", ymd);
+    let q = sb.from(C.TABLE).select("*");
+    q = ymd === todayIST()
+      ? q.or(`op_date.eq.${ymd},and(op_date.lt.${ymd},status.neq.completed),and(op_date.lt.${ymd},end_time.gte.${dayStartISO(ymd)})`)
+      : q.eq("op_date", ymd);
+    const { data, error } = await q;
     if (error) throw error;
-    return data || [];
+    return (data || []).filter((r) => belongsTo(r, ymd));
+  }
+
+  // Dates that have records, newest first: [{date, trucks, cases}]
+  async function recentDays(limitDays = 60) {
+    const since = new Date(Date.now() - limitDays * 86400000).toISOString().slice(0, 10);
+    const out = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await sb.from(C.TABLE).select("op_date,cases,deleted_at").gte("op_date", since).order("op_date", { ascending: false }).range(i, i + 999);
+      if (error) throw error;
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    const m = new Map();
+    out.filter((r) => !r.deleted_at).forEach((r) => {
+      const d = m.get(r.op_date) || { date: r.op_date, trucks: 0, cases: 0 };
+      d.trucks++; d.cases += Number(r.cases) || 0; m.set(r.op_date, d);
+    });
+    return [...m.values()];
   }
 
   // Subscribe to every insert/update/delete on the table
@@ -84,5 +119,5 @@
       .subscribe((status) => onStatus && onStatus(status));
   }
 
-  window.App = { sb, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe };
+  window.App = { sb, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe };
 })();
