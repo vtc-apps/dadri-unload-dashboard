@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VTC Dadri – Control Tower</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --navy: #1d3f66;
+    --navy-2: #24507f;
+    --bg: #e9eef4;
+    --card: #ffffff;
+    --line: #c9d4e1;
+    --ink: #111827;
+    --muted: #5b6b7f;
+    --red: #e53935;  --red-bg: #fde2e2;
+    --amber: #e0a800; --amber-bg: #fff3c4;
+    --green: #2e9e44; --green-bg: #dcf3df;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Barlow Semi Condensed", "Segoe UI", Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; overflow: hidden;
+    font-size: clamp(14px, 1.25vw, 40px);
+  }
+  header {
+    background: linear-gradient(180deg, var(--navy-2), var(--navy));
+    color: #fff; display: flex; align-items: center; justify-content: space-between;
+    padding: 0.6em 1.4em; gap: 1em;
+  }
+  header h1 { font-size: 1.9em; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .right { text-align: right; white-space: nowrap; }
+  header .date { font-size: 1.6em; font-weight: 600; }
+  header .clock { font-size: 1em; opacity: .85; }
+
+  main { flex: 1; display: flex; flex-direction: column; padding: 0.8em 1.4em 1em; gap: 0.8em; min-height: 0; }
+  .subtitle { text-align: center; font-size: 1.7em; font-weight: 600; letter-spacing: .03em; display: flex; justify-content: center; align-items: center; gap: .5em; }
+  .live-dot { width: .55em; height: .55em; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(46,158,68,.7); animation: pulse 1.8s infinite; }
+  .live-dot.off { background: #9aa5b1; animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(46,158,68,.6); } 70% { box-shadow: 0 0 0 .6em rgba(46,158,68,0); } 100% { box-shadow: 0 0 0 0 rgba(46,158,68,0); } }
+
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8em; }
+  .kpi { background: var(--card); border: 2px solid var(--line); border-radius: .5em; text-align: center; padding: .5em .4em .6em; box-shadow: 0 2px 6px rgba(20,40,70,.06); }
+  .kpi .label { font-size: 1.25em; font-weight: 600; text-transform: uppercase; }
+  .kpi .value { font-size: 3.4em; font-weight: 700; line-height: 1.05; transition: color .4s; }
+  .kpi .value.flash { color: var(--navy-2); }
+  .kpi.running .value { color: #b78900; }
+  .kpi.pending .value { color: var(--red); }
+  .kpi.completed .value { color: var(--green); }
+
+  .panel { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: .5em; padding: .5em .8em .8em; display: flex; flex-direction: column; min-height: 0; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.35em; font-weight: 600; padding: .2em 0 .4em; }
+  .panel-head .pager { font-size: .8em; color: var(--muted); }
+  .table-wrap { flex: 1; min-height: 0; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th { background: var(--navy); color: #fff; font-weight: 600; font-size: 1.3em; padding: .45em .3em; border: 1px solid #fff3; }
+  tbody td { text-align: center; font-size: 1.45em; font-weight: 500; padding: .38em .3em; border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  tbody tr { animation: fadeIn .5s ease; }
+  tbody tr.changed td { background: #eaf3ff; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  td.truck { position: relative; }
+  .type { position: absolute; top: .25em; right: .3em; font-size: .45em; font-weight: 700; padding: .05em .4em; border-radius: .3em; background: #dbe6f5; color: var(--navy); }
+  td.status { font-weight: 600; }
+  td.status .dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .35em; vertical-align: middle; }
+  td.status.pending { background: var(--red-bg); color: var(--red); }
+  td.status.pending .dot { background: var(--red); }
+  td.status.running { background: var(--amber-bg); color: #8a6500; }
+  td.status.running .dot { background: var(--amber); animation: blink 1.2s infinite; }
+  td.status.completed { background: var(--green-bg); color: #1f7a33; }
+  td.status.completed .dot { background: var(--green); }
+  @keyframes blink { 50% { opacity: .3; } }
+  .empty { text-align: center; color: var(--muted); font-size: 1.5em; padding: 2em 0; }
+  .err { position: fixed; bottom: .6em; right: .8em; background: #b00020; color: #fff; padding: .4em .8em; border-radius: .4em; font-size: .9em; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">VTC DADRI – DAILY UNLOADING &amp; LOADING CONTROL TOWER</h1>
+  <div class="right">
+    <div class="date" id="date">--</div>
+    <div class="clock" id="clock">--</div>
+  </div>
+</header>
+
+<main>
+  <div class="subtitle"><span class="live-dot off" id="liveDot"></span> LIVE OPERATION STATUS</div>
+
+  <section class="kpis">
+    <div class="kpi"><div class="label">Truck Today</div><div class="value" id="kTrucks">0</div></div>
+    <div class="kpi"><div class="label">Total Case</div><div class="value" id="kCases">0</div></div>
+    <div class="kpi completed"><div class="label">Completed</div><div class="value" id="kDone">0</div></div>
+    <div class="kpi running"><div class="label">In Process</div><div class="value" id="kRun">0</div></div>
+    <div class="kpi pending"><div class="label">Pending Truck</div><div class="value" id="kPend">0</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <span>🚚 TRUCK OPERATION STATUS</span>
+      <span class="pager" id="pager"></span>
+    </div>
+    <div class="table-wrap" id="wrap">
+      <table>
+        <colgroup>
+          <col style="width:17%"><col style="width:15%"><col style="width:10%"><col style="width:10%">
+          <col style="width:10%"><col style="width:9%"><col style="width:12%"><col style="width:17%">
+        </colgroup>
+        <thead>
+          <tr><th>TRUCK</th><th>DEPOT</th><th>CASES</th><th>START</th><th>END</th><th>TIME</th><th>MANPOWER</th><th>STATUS</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" style="display:none">No trucks entered yet for this date.</div>
+    </div>
+  </section>
+</main>
+<div class="err" id="err"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  const { todayIST, prettyDate, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe } = window.App;
+
+  // ?date=YYYY-MM-DD shows a past day; otherwise follows today (IST) and rolls over at midnight
+  const params = new URLSearchParams(location.search);
+  const fixedDate = params.get("date");
+  let day = fixedDate || todayIST();
+  let rows = [];
+  let page = 0;
+  let recentlyChanged = new Set();
+  const PAGE_SECONDS = Number(params.get("page") || 10);
+
+  const $ = (id) => document.getElementById(id);
+
+  function setKpi(id, val) {
+    const el = $(id);
+    if (el.textContent !== val) {
+      el.textContent = val;
+      el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 700);
+    }
+  }
+
+  function rowsPerPage() {
+    const wrap = $("wrap");
+    const head = wrap.querySelector("thead").offsetHeight || 40;
+    const sample = wrap.querySelector("tbody tr");
+    const rowH = sample ? sample.offsetHeight : head * 1.1;
+    return Math.max(1, Math.floor((wrap.clientHeight - head) / rowH));
+  }
+
+  function render() {
+    $("date").textContent = prettyDate(day);
+    const k = kpis(rows);
+    setKpi("kTrucks", fmtNum(k.trucks));
+    setKpi("kCases", fmtNum(k.cases));
+    setKpi("kDone", fmtNum(k.completed));
+    setKpi("kRun", fmtNum(k.running));
+    setKpi("kPend", fmtNum(k.pending));
+
+    const sorted = sortOps(rows);
+    $("empty").style.display = sorted.length ? "none" : "block";
+
+    // Render once to measure, then slice to the current page
+    const html = (r) => {
+      const label = r.status.toUpperCase();
+      const typeTag = r.operation_type === "loading" ? '<span class="type">LOAD</span>' : "";
+      return `<tr class="${recentlyChanged.has(r.id) ? "changed" : ""}">
+        <td class="truck">${esc(r.truck_no)}${typeTag}</td>
+        <td>${esc((r.depot || "").toUpperCase())}</td>
+        <td>${fmtNum(r.cases)}</td>
+        <td>${hhmm(r.start_time)}</td>
+        <td>${hhmm(r.end_time)}</td>
+        <td>${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
+        <td>${r.manpower ?? "--"}</td>
+        <td class="status ${r.status}"><span class="dot"></span>${label}</td>
+      </tr>`;
+    };
+
+    const tbody = $("rows");
+    tbody.innerHTML = sorted.slice(0, 1).map(html).join("");
+    const per = rowsPerPage();
+    const pages = Math.max(1, Math.ceil(sorted.length / per));
+    if (page >= pages) page = 0;
+    tbody.innerHTML = sorted.slice(page * per, page * per + per).map(html).join("");
+    $("pager").textContent = pages > 1 ? `Page ${page + 1} / ${pages}` : "";
+    render.pages = pages;
+  }
+
+  async function load() {
+    try {
+      if (!fixedDate) day = todayIST();
+      rows = await fetchDay(day);
+      $("err").style.display = "none";
+      render();
+    } catch (e) {
+      $("err").textContent = "Connection issue – retrying…";
+      $("err").style.display = "block";
+    }
+  }
+
+  // Apply realtime changes straight into the list (no page refresh)
+  function onChange(payload) {
+    const rec = payload.new && payload.new.id ? payload.new : null;
+    const old = payload.old || {};
+    if (payload.eventType === "DELETE") {
+      rows = rows.filter((r) => r.id !== old.id);
+    } else if (rec) {
+      rows = rows.filter((r) => r.id !== rec.id);
+      if (rec.op_date === day) rows.push(rec);
+      recentlyChanged.add(rec.id);
+      setTimeout(() => { recentlyChanged.delete(rec.id); render(); }, 4000);
+    }
+    render();
+  }
+
+  subscribe(onChange, (status) => {
+    $("liveDot").classList.toggle("off", status !== "SUBSCRIBED");
+    if (status === "SUBSCRIBED") load(); // resync after (re)connect
+  });
+
+  // Clock + running timers, every second
+  setInterval(() => {
+    $("clock").textContent = new Date().toLocaleTimeString("en-GB", { timeZone: window.App.C.TIMEZONE, hour12: false });
+    if (!fixedDate && todayIST() !== day) load(); // midnight rollover
+  }, 1000);
+  setInterval(render, 30000);           // refresh running durations
+  setInterval(load, 5 * 60000);         // safety resync
+  setInterval(() => { if ((render.pages || 1) > 1) { page++; render(); } }, PAGE_SECONDS * 1000);
+  window.addEventListener("resize", render);
+
+  load();
+})();
+</script>
+</body>
+</html>
