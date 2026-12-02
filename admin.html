@@ -56,7 +56,39 @@
   .login .field { margin-bottom: 12px; }
   .muted { color: var(--muted); font-size:12px; }
   .editing { outline: 2px solid #f0c24b; }
-  @media (max-width: 700px) { .kpis { grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 700px) {
+    body { font-size: 15px; }
+    header { padding: 10px 12px; }
+    header h1 { font-size: 16px; width: 100%; }
+    header .actions { width: 100%; justify-content: space-between; }
+    header .actions .btn { flex: 1; justify-content: center; }
+    main { padding: 10px; gap: 12px; }
+    .card { padding: 12px; border-radius: 12px; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid > div[style*="span 2"] { grid-column: 1 / -1 !important; }
+    input, select { font-size: 16px; padding: 11px 10px; } /* 16px stops iPhone zooming in */
+    .form-actions button { flex: 1; justify-content: center; padding: 13px; font-size: 16px; }
+    .toolbar, .toolbar .left { flex-direction: column; align-items: stretch; width: 100%; }
+    .toolbar .left > * { width: 100%; }
+    .toolbar button { justify-content: center; padding: 11px; }
+    .kpis { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kpis .kpi:nth-child(-n+2) { grid-column: span 1; }
+    .kpi { padding: 8px 4px; }
+    .kpi b { font-size: 22px; }
+    /* Truck list becomes cards */
+    .table-scroll { overflow: visible; }
+    table thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tbody tr { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; padding: 10px 12px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; background: #fff; grid-auto-flow: dense; }
+    tbody td { border: 0; padding: 0; text-align: left; font-size: 14px; }
+    tbody td[data-l]::before { content: attr(data-l); display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+    td.c-truck { grid-column: 1 / 3; font-size: 17px; }
+    td.c-status { grid-row: 1; grid-column: 3; text-align: right; align-self: center; }
+    td.c-actions { grid-column: 1 / -1; margin-top: 6px; }
+    .row-actions { justify-content: stretch; gap: 8px; }
+    .row-actions button { flex: 1; justify-content: center; padding: 11px 6px; font-size: 14px; }
+    .toast { left: 12px; right: 12px; bottom: 12px; text-align: center; }
+  }
 </style>
 </head>
 <body>
@@ -222,17 +254,17 @@
     $("emptyList").style.display = sorted.length ? "none" : "block";
     $("list").innerHTML = sorted.map((r) => `
       <tr>
-        <td><b>${esc(r.truck_no)}</b>${r.op_date !== viewDay ? `<br><small class="muted">from ${r.op_date}</small>` : ""}</td>
-        <td>${r.operation_type === "loading" ? "Loading" : "Unloading"}</td>
-        <td>${esc((r.depot || "").toUpperCase())}</td>
-        <td>${esc(r.contractor_name || "--")}</td>
-        <td>${fmtNum(r.cases)}</td>
-        <td>${hhmm(r.start_time)}</td>
-        <td>${hhmm(r.end_time)}</td>
-        <td>${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
-        <td>${r.manpower ?? "--"}</td>
-        <td><span class="pill ${r.status}">${r.status.toUpperCase()}</span></td>
-        <td><div class="row-actions">
+        <td class="c-truck"><b>${esc(r.truck_no)}</b>${r.op_date !== viewDay ? `<br><small class="muted">from ${r.op_date}</small>` : ""}</td>
+        <td data-l="Type">${r.operation_type === "loading" ? "Loading" : "Unloading"}</td>
+        <td data-l="Depot">${esc((r.depot || "").toUpperCase())}</td>
+        <td data-l="Contractor">${esc(r.contractor_name || "--")}</td>
+        <td data-l="Cases">${fmtNum(r.cases)}</td>
+        <td data-l="Start">${hhmm(r.start_time)}</td>
+        <td data-l="End">${hhmm(r.end_time)}</td>
+        <td data-l="Time">${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
+        <td data-l="Manpower">${r.manpower ?? "--"}</td>
+        <td class="c-status"><span class="pill ${r.status}">${r.status.toUpperCase()}</span></td>
+        <td class="c-actions"><div class="row-actions">
           ${r.status === "pending" ? `<button class="btn-sm btn-start" data-act="start" data-id="${r.id}">▶ Start</button>` : ""}
           ${r.status === "running" ? `<button class="btn-sm btn-done" data-act="done" data-id="${r.id}">✔ Complete</button>` : ""}
           ${r.status !== "pending" ? `<button class="btn-sm btn-sec" data-act="undo" data-id="${r.id}" title="Undo last Start/Complete">↺ Undo</button>` : ""}
