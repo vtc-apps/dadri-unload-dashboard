@@ -1,7 +1,7 @@
 {
-  "exported_at": "2026-12-03T19:30:53Z",
+  "exported_at": "2026-12-05T00:56:51Z",
   "table": "truck_operations",
-  "count": 4,
+  "count": 6,
   "records": [
     {
       "id": "8763cb4c-0f15-4062-bb67-4113374b3dfd",
@@ -70,6 +70,40 @@
       "created_at": "2026-12-02T07:26:26.623703+00:00",
       "updated_at": "2026-12-02T07:26:57.37682+00:00",
       "contractor_name": null
+    },
+    {
+      "id": "fc3143f4-06c3-44bd-84ee-da742ba42d33",
+      "op_date": "2026-12-04",
+      "operation_type": "unloading",
+      "truck_no": "UP32RX8880",
+      "depot": "RAJPURA",
+      "cases": 1212,
+      "start_time": null,
+      "end_time": null,
+      "manpower": 1,
+      "status": "pending",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-04T10:57:17.416481+00:00",
+      "updated_at": "2026-12-04T10:57:17.416481+00:00",
+      "contractor_name": "12"
+    },
+    {
+      "id": "4e8327f3-1db4-459e-af5b-5cb6ad31ef94",
+      "op_date": "2026-12-04",
+      "operation_type": "unloading",
+      "truck_no": "RJ14GT6626",
+      "depot": "MANDIDEEP",
+      "cases": 1219,
+      "start_time": "2026-12-04T11:32:12.798+00:00",
+      "end_time": "2026-12-04T11:32:28.655+00:00",
+      "manpower": 6,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-04T11:31:55.230019+00:00",
+      "updated_at": "2026-12-04T11:32:28.977217+00:00",
+      "contractor_name": "Sanjay"
     }
   ]
 }
