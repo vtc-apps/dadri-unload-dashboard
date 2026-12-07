@@ -26,7 +26,7 @@
     $("viewDate").value = viewDay;
     $("exFrom").value = viewDay; $("exTo").value = viewDay;
     await load();
-    loadDepots();
+    loadDepots(); loadDocks();
   }
   function showLogin() { $("appView").style.display = "none"; $("loginView").style.display = "flex"; }
 
@@ -55,6 +55,26 @@
     $("contractors").innerHTML = cons.map((d) => `<option value="${esc(d)}">`).join("");
   }
 
+  // ---------- DOCKS ----------
+  // A dock is busy while a truck on it is pending or running (any date).
+  const DOCKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  let busy = new Map(); // dock -> truck_no
+  async function loadDocks() {
+    const { data, error } = await sb.from(C.TABLE).select("id,dock_no,truck_no,status").not("dock_no", "is", null).neq("status", "completed");
+    if (error) return;
+    busy = new Map(data.map((r) => [r.dock_no, { truck: r.truck_no, id: r.id }]));
+    fillDockSelect();
+  }
+  const freeDocks = (ownId) => DOCKS.filter((d) => !busy.has(d) || busy.get(d).id === ownId);
+  function fillDockSelect() {
+    const sel = $("f_dock"), keep = sel.value;
+    const free = freeDocks(editingId);
+    sel.innerHTML = '<option value="">— Not assigned —</option>' + free.map((d) => `<option value="${d}">Dock ${d}</option>`).join("");
+    if (keep && free.includes(Number(keep))) sel.value = keep;
+    $("dockHint").textContent = busy.size ? "In use: " + [...busy.entries()].filter(([, v]) => v.id !== editingId).sort((a, b) => a[0] - b[0]).map(([d, v]) => `${d} (${v.truck})`).join(", ") : "All docks free";
+  }
+  const dockError = (error, dock) => (error && error.code === "23505" ? `Dock ${dock} is already in use by another truck` : error && error.message);
+
   function render() {
     const k = kpis(rows);
     $("kT").textContent = fmtNum(k.trucks); $("kC").textContent = fmtNum(k.cases);
@@ -66,6 +86,7 @@
         <td class="c-truck"><b>${esc(r.truck_no)}</b>${r.op_date !== viewDay ? `<br><small class="muted">from ${r.op_date}</small>` : ""}</td>
         <td data-l="Type">${r.operation_type === "loading" ? "Loading" : "Unloading"}</td>
         <td data-l="Depot">${esc((r.depot || "").toUpperCase())}</td>
+        <td data-l="Dock">${r.dock_no ? "Dock " + r.dock_no : "--"}</td>
         <td data-l="Contractor">${esc(r.contractor_name || "--")}</td>
         <td data-l="Cases">${fmtNum(r.cases)}</td>
         <td data-l="Start">${hhmm(r.start_time)}</td>
@@ -92,6 +113,7 @@
     $("saveBtn").innerHTML = "💾 Save &amp; Push Live";
     $("cancelEdit").style.display = "none";
     $("formCard").classList.remove("editing");
+    fillDockSelect();
   }
   $("cancelEdit").onclick = resetForm;
 
@@ -110,6 +132,8 @@
     $("f_cases").value = r.cases;
     $("f_man").value = r.manpower ?? "";
     $("f_contractor").value = r.contractor_name || "";
+    fillDockSelect();
+    $("f_dock").value = r.dock_no ? String(r.dock_no) : "";
     $("f_remarks").value = r.remarks || "";
     $("formTitle").textContent = "✎ Edit Truck " + r.truck_no;
     $("saveBtn").innerHTML = "💾 Update &amp; Push Live";
@@ -130,6 +154,7 @@
       cases: Number($("f_cases").value || 0),
       manpower: $("f_man").value === "" ? null : Number($("f_man").value),
       contractor_name: $("f_contractor").value.trim() || null,
+      dock_no: $("f_dock").value ? Number($("f_dock").value) : null,
       remarks: $("f_remarks").value.trim() || null,
     };
     $("saveBtn").disabled = true;
@@ -137,11 +162,11 @@
     const q = editingId ? sb.from(C.TABLE).update(rec).eq("id", editingId) : sb.from(C.TABLE).insert({ ...rec, status: "pending" });
     const { error } = await q;
     $("saveBtn").disabled = false;
-    if (error) return toast("Save failed: " + error.message, true);
+    if (error) { loadDocks(); return toast("Save failed: " + dockError(error, rec.dock_no), true); }
     toast(editingId ? "Updated – dashboard refreshed live" : "Added – dashboard refreshed live");
     if (date !== viewDay) { viewDay = date; $("viewDate").value = date; }
     resetForm();
-    load(); loadDepots();
+    load(); loadDepots(); loadDocks();
   });
 
   // ---------- ROW ACTIONS ----------
@@ -160,7 +185,17 @@
         if (v === null) return;
         man = v === "" ? null : Number(v);
       }
-      patch = { status: "running", start_time: new Date().toISOString(), manpower: man };
+      let dock = r.dock_no;
+      if (!dock) {
+        await loadDocks();
+        const free = freeDocks(r.id);
+        if (!free.length) return toast("All docks are in use – complete a truck first", true);
+        const v = prompt(`Dock No. for ${r.truck_no}?\nFree docks: ${free.join(", ")}`, String(free[0]));
+        if (v === null) return;
+        dock = Number(v);
+        if (!free.includes(dock)) return toast(`Dock ${v} is not free`, true);
+      }
+      patch = { status: "running", start_time: new Date().toISOString(), manpower: man, dock_no: dock };
     }
     if (act === "done") patch = { status: "completed", end_time: new Date().toISOString() };
     if (act === "undo") {
@@ -169,7 +204,8 @@
       patch = r.status === "completed" ? { status: "running", end_time: null } : { status: "pending", start_time: null, end_time: null };
     }
     const { error } = await sb.from(C.TABLE).update(patch).eq("id", r.id);
-    error ? toast(error.message, true) : (toast({ start: "Started", done: "Completed", undo: "Undone" }[act]), load());
+    loadDocks();
+    error ? toast(dockError(error, patch.dock_no || r.dock_no), true) : (toast({ start: "Started", done: "Completed", undo: "Undone" }[act]), load());
   });
 
   // ---------- DATE / EXPORT ----------
@@ -190,9 +226,9 @@
     }
   }
 
-  const HEAD = ["Date","Operation","Truck","Depot","Contractor","Cases","Start","End","Duration (HH:MM)","Manpower","Status","Remarks","Entered By","Last Updated"];
+  const HEAD = ["Date","Operation","Truck","Depot","Dock","Contractor","Cases","Start","End","Duration (HH:MM)","Manpower","Status","Remarks","Entered By","Last Updated"];
   const toRow = (r) => [
-    r.op_date, r.operation_type, r.truck_no, r.depot, r.contractor_name || "", Number(r.cases) || 0, r.start_time ? hhmm(r.start_time) : "",
+    r.op_date, r.operation_type, r.truck_no, r.depot, r.dock_no || "", r.contractor_name || "", Number(r.cases) || 0, r.start_time ? hhmm(r.start_time) : "",
     r.end_time ? hhmm(r.end_time) : "", r.status === "pending" ? "" : duration(r.start_time, r.end_time),
     r.manpower ?? "", r.status, r.remarks || "", r.created_by || "",
     new Date(r.updated_at).toLocaleString("en-GB", { timeZone: C.TIMEZONE }),
@@ -232,7 +268,7 @@
     await loadXLSX();
     const wb = XLSX.utils.book_new();
     const add = (aoa, name, widths) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, name); };
-    add([HEAD, ...data.map(toRow)], "All Records", [11, 10, 13, 14, 18, 8, 7, 7, 10, 9, 11, 22, 20, 18]);
+    add([HEAD, ...data.map(toRow)], "All Records", [11, 10, 13, 14, 6, 18, 8, 7, 7, 10, 9, 11, 22, 20, 18]);
     add(summarise(data, (r) => r.op_date, "Date"), "Daily Summary", [12, 8, 11, 10, 8, 8, 14, 12]);
     add(summarise(data, (r) => (r.depot || "").toUpperCase(), "Depot"), "Depot Summary", [16, 8, 11, 10, 8, 8, 14, 12]);
     add(summarise(data, (r) => r.contractor_name || "(not entered)", "Contractor"), "Contractor Summary", [20, 8, 11, 10, 8, 8, 14, 12]);
@@ -278,8 +314,8 @@
   });
 
   // Keep admin list in sync if another admin makes changes
-  subscribe(() => load());
-  setInterval(() => { if ($("appView").style.display !== "none") load(); }, 30000);
+  subscribe(() => { load(); loadDocks(); });
+  setInterval(() => { if ($("appView").style.display !== "none") { load(); loadDocks(); } }, 30000);
   watchVersion();
   setInterval(() => { if (rows.some((r) => r.status === "running")) render(); }, 30000);
 
