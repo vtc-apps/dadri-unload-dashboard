@@ -1,4 +1,4 @@
-name: Daily Supabase backup
+name: Daily database backup
 
 # Runs every night at 23:45 IST (18:15 UTC) and saves all truck records
 # as JSON into the backup/ folder. Can also be run by hand from the Actions tab.
@@ -18,14 +18,14 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: https://poalxabqfhkmqrwwcbey.supabase.co
+      SUPABASE_URL: https://srv2313559.hstgr.cloud
       # Publishable key (same one the dashboard uses). Can be overridden with a repo secret.
-      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY || 'sb_publishable_3q6E26KpCx5XBVgz7-TRJw_xK6uVezT' }}
+      SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InZ0Yy1kYWRyaSIsImlhdCI6MTc5ODQ0MjA2NCwiZXhwIjoyMTEzODAyMDY0fQ.fzbv-VmYjFWoxGY1f0u2KXLkTyPzmEZcq1fVWXXSNQU
       TABLE: truck_operations
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download all records from Supabase
+      - name: Download all records from the Hostinger server
         run: |
           set -euo pipefail
           mkdir -p backup

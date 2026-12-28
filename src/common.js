@@ -1,10 +1,30 @@
 // Shared helpers for the dashboard and admin panel
 (function () {
   const C = window.APP_CONFIG;
+  // ---------- login token (admin) ----------
+  const TOKEN_KEY = "dadri_session";
+  const store = {
+    get() { try { const s = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null"); return s && s.expires_at * 1000 > Date.now() + 60000 ? s : null; } catch (e) { return null; } },
+    set(s) { try { localStorage.setItem(TOKEN_KEY, JSON.stringify(s)); } catch (e) {} },
+    clear() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} },
+  };
+
+  // Every request carries the admin token when logged in, otherwise the public read-only key
   const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true },
-    realtime: { params: { eventsPerSecond: 10 } },
+    accessToken: async () => { const s = store.get(); return s ? s.access_token : C.SUPABASE_KEY; },
   });
+
+  const auth = {
+    async getSession() { const s = store.get(); return { data: { session: s ? { user: s.user, expires_at: s.expires_at } : null } }; },
+    async signInWithPassword({ email, password }) {
+      store.clear();
+      const { data, error } = await sb.rpc("login", { email, password });
+      if (error) return { data: null, error: { message: /invalid/i.test(error.message) ? "Invalid login credentials" : error.message } };
+      store.set(data);
+      return { data: { session: { user: data.user, expires_at: data.expires_at } }, error: null };
+    },
+    async signOut() { store.clear(); return { error: null }; },
+  };
 
   const TZ = C.TIMEZONE;
 
@@ -115,6 +135,10 @@
   // Realtime subscription that reconnects by itself if the connection drops
   // (TV sleep, Wi-Fi blip, laptop lid closed …).
   function subscribe(onChange, onStatus) {
+    if (C.REALTIME === false) { // no live socket on this server: pages poll instead
+      setTimeout(() => onStatus && onStatus("CLOSED"), 0);
+      return { reconnect() {} };
+    }
     let ch = null, retry = null, n = 0;
     const connect = () => {
       clearTimeout(retry);
@@ -156,5 +180,5 @@
     setInterval(check, everyMs);
   }
 
-  window.App = { sb, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe, watchVersion };
+  window.App = { sb, auth, C, todayIST, prettyDate, hhmm, toISO, duration, sortOps, kpis, fmtNum, esc, fetchDay, belongsTo, recentDays, subscribe, watchVersion };
 })();

@@ -18,7 +18,7 @@ var __spreadValues = (a, b) => {
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 (function() {
-  const { sb, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe, watchVersion } = window.App;
+  const { sb, auth, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe, watchVersion } = window.App;
   const $ = (id) => document.getElementById(id);
   let rows = [];
   let editingId = null;
@@ -33,7 +33,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   async function showApp(session) {
     const { data: isAdmin, error } = await sb.rpc("is_admin");
     if (error || !isAdmin) {
-      await sb.auth.signOut();
+      await auth.signOut();
       $("loginMsg").textContent = "This account is not an admin.";
       return showLogin();
     }
@@ -57,7 +57,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     $("loginMsg").textContent = "Signing in\u2026";
     let user = $("email").value.trim().toLowerCase();
     if (!user.includes("@")) user += "@vtcdadri.in";
-    const { data, error } = await sb.auth.signInWithPassword({ email: user, password: $("password").value });
+    const { data, error } = await auth.signInWithPassword({ email: user, password: $("password").value });
     if (error && /invalid/i.test(error.message)) {
       $("loginMsg").textContent = "Wrong username or password";
       return;
@@ -70,7 +70,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     showApp(data.session);
   });
   $("logout").onclick = async () => {
-    await sb.auth.signOut();
+    await auth.signOut();
     showLogin();
   };
   async function load() {
@@ -396,10 +396,10 @@ Free docks: ${free.join(", ")}`, String(free[0]));
       load();
       loadDocks();
     }
-  }, 3e4);
+  }, C.REALTIME === false ? 8e3 : 3e4);
   watchVersion();
   setInterval(() => {
     if (rows.some((r) => r.status === "running")) render();
   }, 3e4);
-  sb.auth.getSession().then(({ data }) => data.session ? showApp(data.session) : showLogin());
+  auth.getSession().then(({ data }) => data.session ? showApp(data.session) : showLogin());
 })();

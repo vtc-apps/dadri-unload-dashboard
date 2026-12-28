@@ -2,9 +2,9 @@
 
 Live TV dashboard + admin panel for **VTC Dadri – Daily Unloading & Loading Control Tower**.
 
-- `index.html` – the live dashboard for the TV screen. No login. Updates instantly through Supabase Realtime, without a page refresh.
+- `index.html` – the live dashboard for the TV screen. No login. Refreshes itself every 5 seconds, without reloading the page.
 - `admin.html` – the admin panel. Log in to add, start, complete, edit or delete trucks. Every save goes live on the dashboard at once.
-- Backend: Supabase project `dadri-unload-dashboard`, table `public.truck_operations`.
+- Backend: VTC Dadri server on the Hostinger VPS (`srv2313559.hstgr.cloud`): PostgreSQL + PostgREST behind Caddy (HTTPS). Set-up files are in `hostinger/`. (Supabase was used until 28 Dec 2026.)
 
 ## How it works
 | Dashboard field | Column |
@@ -40,3 +40,10 @@ Admin login: username `admin` (the panel maps it to `admin@vtcdadri.in` in Supab
 - `assets/build/` – built files the pages load. Rebuild with `tools/build.sh` (needs esbuild).
   They are compiled for older engines (Chrome 58+), so TV browsers can run them.
   No outside CDN is needed: everything is served from this site.
+
+## Hostinger server
+- Docker Compose project `dadri` in the VPS Docker Manager: `db` (PostgreSQL 17), `rest` (PostgREST), `caddy` (HTTPS), `backup` (nightly dump on the server, 30 days), `sync` (copied the old Supabase data; now off).
+- Regenerate `hostinger/docker-compose.yml` with `python3 tools/make_compose.py` after editing `hostinger/*.sql|*.sh`.
+- Passwords and the token secret are only in the project's environment in Docker Manager, never in this repo.
+- Add another admin: in the `db` container run
+  `psql -U postgres -d dadri -c "insert into auth.users(email,encrypted_password) values('name@vtcdadri.in', crypt('PASSWORD', gen_salt('bf'))); insert into admin_users(email) values('name@vtcdadri.in');"`

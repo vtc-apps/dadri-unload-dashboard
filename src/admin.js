@@ -1,5 +1,5 @@
 (function () {
-  const { sb, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe, watchVersion } = window.App;
+  const { sb, auth, C, todayIST, toISO, hhmm, duration, sortOps, kpis, fmtNum, esc, fetchDay, subscribe, watchVersion } = window.App;
   const $ = (id) => document.getElementById(id);
   let rows = [];
   let editingId = null;
@@ -15,7 +15,7 @@
   async function showApp(session) {
     const { data: isAdmin, error } = await sb.rpc("is_admin");
     if (error || !isAdmin) {
-      await sb.auth.signOut();
+      await auth.signOut();
       $("loginMsg").textContent = "This account is not an admin.";
       return showLogin();
     }
@@ -35,13 +35,13 @@
     $("loginMsg").textContent = "Signing in…";
     let user = $("email").value.trim().toLowerCase();
     if (!user.includes("@")) user += "@vtcdadri.in"; // "admin" -> admin@vtcdadri.in
-    const { data, error } = await sb.auth.signInWithPassword({ email: user, password: $("password").value });
+    const { data, error } = await auth.signInWithPassword({ email: user, password: $("password").value });
     if (error && /invalid/i.test(error.message)) { $("loginMsg").textContent = "Wrong username or password"; return; }
     if (error) { $("loginMsg").textContent = error.message; return; }
     $("loginMsg").textContent = "";
     showApp(data.session);
   });
-  $("logout").onclick = async () => { await sb.auth.signOut(); showLogin(); };
+  $("logout").onclick = async () => { await auth.signOut(); showLogin(); };
 
   // ---------- DATA ----------
   async function load() {
@@ -315,10 +315,10 @@
 
   // Keep admin list in sync if another admin makes changes
   subscribe(() => { load(); loadDocks(); });
-  setInterval(() => { if ($("appView").style.display !== "none") { load(); loadDocks(); } }, 30000);
+  setInterval(() => { if ($("appView").style.display !== "none") { load(); loadDocks(); } }, C.REALTIME === false ? 8000 : 30000);
   watchVersion();
   setInterval(() => { if (rows.some((r) => r.status === "running")) render(); }, 30000);
 
   // ---------- BOOT ----------
-  sb.auth.getSession().then(({ data }) => (data.session ? showApp(data.session) : showLogin()));
+  auth.getSession().then(({ data }) => (data.session ? showApp(data.session) : showLogin()));
 })();
