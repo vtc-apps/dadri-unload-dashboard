@@ -1,0 +1,14 @@
+# Dadri block for the shared front door (the Caddy container of the StockFlow project, /docker/pgim/Caddyfile).
+# Every app on this server gets its own block like this one; the Caddy that owns ports 80/443 serves them all.
+srv2313559.hstgr.cloud {
+	encode gzip
+	handle_path /rest/v1/* {
+		reverse_proxy 172.17.0.1:3101
+	}
+	handle /health {
+		respond "ok" 200
+	}
+	handle {
+		respond "VTC Dadri API" 200
+	}
+}
