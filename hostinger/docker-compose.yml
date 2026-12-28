@@ -34,9 +34,11 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_DB_POOL: 10
-    # Reached by the shared front door (StockFlow's Caddy) at 172.17.0.1:3101 — not public
-    ports:
-      - "172.17.0.1:3101:3000"
+    # Also on the shared front door's network, where its Caddy reaches it as dadri-api:3000 (not public)
+    networks:
+      default:
+      front:
+        aliases: [dadri-api]
 
   sync:
     image: alpine:3.21
@@ -64,6 +66,11 @@ services:
     entrypoint: ["sh", "-c", "echo \"$$BACKUP_B64\" | base64 -d | gunzip > /backup.sh && exec sh /backup.sh"]
     volumes:
       - db-backups:/backups
+
+networks:
+  front:
+    external: true
+    name: pgim_default
 
 volumes:
   db-data:
