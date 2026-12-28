@@ -9,12 +9,15 @@
     clear() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} },
   };
 
-  // Every request carries the admin token when logged in, otherwise the public read-only key
-  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
-    accessToken: async () => { const s = store.get(); return s ? s.access_token : C.SUPABASE_KEY; },
-  });
+  // Supabase backend uses Supabase Auth + Realtime; the Hostinger backend uses the login() RPC token
+  const SUPA = C.AUTH === "supabase";
+  const sb = SUPA
+    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true }, realtime: { params: { eventsPerSecond: 10 } } })
+    : window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
+        accessToken: async () => { const s = store.get(); return s ? s.access_token : C.SUPABASE_KEY; },
+      });
 
-  const auth = {
+  const auth = SUPA ? sb.auth : {
     async getSession() { const s = store.get(); return { data: { session: s ? { user: s.user, expires_at: s.expires_at } : null } }; },
     async signInWithPassword({ email, password }) {
       store.clear();
