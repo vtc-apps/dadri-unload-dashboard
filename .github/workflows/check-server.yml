@@ -1,0 +1,22 @@
+name: Check Hostinger server
+
+# Run by hand from the Actions tab to check the server from outside.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      API: https://srv2313559.hstgr.cloud
+      KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InZ0Yy1kYWRyaSIsImlhdCI6MTc5ODQ0MjA2NCwiZXhwIjoyMTEzODAyMDY0fQ.fzbv-VmYjFWoxGY1f0u2KXLkTyPzmEZcq1fVWXXSNQU
+    steps:
+      - name: Check API, data and login
+        run: |
+          set -u
+          echo "health: $(curl -s -o /dev/null -w '%{http_code}' $API/health)"
+          echo "records: $(curl -sSf "$API/rest/v1/truck_operations?select=id" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" | jq length)"
+          echo "today: $(curl -sSf "$API/rest/v1/truck_operations?select=truck_no,status&op_date=eq.$(TZ=Asia/Kolkata date +%F)" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")"
+          echo "login with a wrong password (should be refused): $(curl -s -X POST "$API/rest/v1/rpc/login" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"email":"admin@vtcdadri.in","password":"x"}')"
+          echo "write without login (should be refused): $(curl -s -X POST "$API/rest/v1/truck_operations" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"truck_no":"X","depot":"Y"}')"
+          echo "dashboard site: $(curl -s -o /dev/null -w '%{http_code}' https://vtc-apps.github.io/dadri-unload-dashboard/assets/config.js) $(curl -s https://vtc-apps.github.io/dadri-unload-dashboard/assets/config.js | grep -o 'srv2313559.hstgr.cloud' | head -1)"
