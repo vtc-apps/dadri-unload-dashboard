@@ -1,7 +1,7 @@
 {
-  "exported_at": "2026-12-29T01:52:39Z",
+  "exported_at": "2026-12-29T23:35:45Z",
   "table": "truck_operations",
-  "count": 19,
+  "count": 23,
   "records": [
     {
       "id": "c4644d69-8d1d-4ad3-969f-57dcae900298",
@@ -344,6 +344,78 @@
       "updated_at": "2026-12-28T06:50:41.690892+00:00",
       "contractor_name": "Sanjay",
       "dock_no": 5
+    },
+    {
+      "id": "89c93b1a-dbb6-451e-87e6-737ff206e84c",
+      "op_date": "2026-12-29",
+      "operation_type": "unloading",
+      "truck_no": "KA51AG-8180",
+      "depot": "RAJPURA",
+      "cases": 813,
+      "start_time": "2026-12-29T04:38:18.308+00:00",
+      "end_time": "2026-12-29T06:44:42.416+00:00",
+      "manpower": 5,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-29T04:22:38.324423+00:00",
+      "updated_at": "2026-12-29T06:44:43.415064+00:00",
+      "contractor_name": "Sanjay",
+      "dock_no": 3
+    },
+    {
+      "id": "4670bbcf-df59-4d22-90df-b25824048fdb",
+      "op_date": "2026-12-29",
+      "operation_type": "unloading",
+      "truck_no": "HP12AA-9585",
+      "depot": "BADDI NEW",
+      "cases": 758,
+      "start_time": "2026-12-29T04:42:16.696+00:00",
+      "end_time": "2026-12-29T06:23:49.003+00:00",
+      "manpower": 5,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-29T04:23:28.533341+00:00",
+      "updated_at": "2026-12-29T06:23:49.702844+00:00",
+      "contractor_name": "Rambabu",
+      "dock_no": 4
+    },
+    {
+      "id": "70b10034-0377-482e-bf3e-117e4a697fad",
+      "op_date": "2026-12-29",
+      "operation_type": "unloading",
+      "truck_no": "RJ14GR-6236",
+      "depot": "MANDIDEEP",
+      "cases": 1126,
+      "start_time": "2026-12-29T04:29:24.423+00:00",
+      "end_time": "2026-12-29T07:55:29.169+00:00",
+      "manpower": 5,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-29T04:24:41.376674+00:00",
+      "updated_at": "2026-12-29T07:55:30.207738+00:00",
+      "contractor_name": "Sanjay",
+      "dock_no": 7
+    },
+    {
+      "id": "e7c39641-be57-47c1-b455-7729a31b1821",
+      "op_date": "2026-12-29",
+      "operation_type": "unloading",
+      "truck_no": "HR38Z-6200",
+      "depot": "MANDIDEEP",
+      "cases": 2070,
+      "start_time": "2026-12-29T08:03:18.318+00:00",
+      "end_time": "2026-12-29T10:59:05.281+00:00",
+      "manpower": 6,
+      "status": "completed",
+      "remarks": null,
+      "created_by": "admin@vtcdadri.in",
+      "created_at": "2026-12-29T07:56:35.881183+00:00",
+      "updated_at": "2026-12-29T10:59:06.302393+00:00",
+      "contractor_name": "Rambabu",
+      "dock_no": 7
     }
   ]
 }
