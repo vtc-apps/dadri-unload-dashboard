@@ -97,6 +97,47 @@
   .modal li:hover { background: #eef4fb; }
   .modal li .meta { color: var(--muted); }
   .err { position: fixed; bottom: .6em; right: .8em; background: #b00020; color: #fff; padding: .4em .8em; border-radius: .4em; font-size: .9em; display: none; }
+
+  /* Phones: the page scrolls and each truck is a card. TVs and computers keep the board above.
+     src/dashboard.js uses the same width rule to show every truck instead of turning pages. */
+  @media (max-width: 760px), (max-width: 960px) and (max-height: 480px) {
+    html, body { height: auto; }
+    body { min-height: 100vh; overflow: visible; font-size: 14px; }
+    header { flex-wrap: wrap; padding: 10px 14px; gap: 6px 10px; }
+    header h1 { flex: 1 1 100%; font-size: 17px; line-height: 1.25; white-space: normal; }
+    header .right { display: flex; align-items: baseline; gap: 10px; text-align: left; }
+    header .date { font-size: 16px; }
+    header .clock { font-size: 14px; }
+    header > #vtc-switch { order: 2; margin-right: 0 !important; }
+    main { padding: 12px; gap: 12px; }
+    .subtitle { font-size: 17px; flex-wrap: wrap; }
+    .updated { font-size: 12px; margin: 0; }
+    .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .kpi { grid-column: span 2; padding: 8px 4px; border-width: 1px; }
+    .kpi:nth-child(-n+2) { grid-column: span 3; }
+    .kpi .label { font-size: 13px; }
+    .kpi .value { font-size: 28px; }
+    .panel { flex: none; padding: 10px; border-width: 1px; }
+    .panel-head { flex-wrap: wrap; gap: 8px; font-size: 16px; padding: 0 0 10px; }
+    .head-actions { flex-wrap: wrap; gap: 8px; }
+    .hbtn { min-height: 40px; min-width: 40px; padding: 8px 12px; font-size: 15px; }
+    .table-wrap { overflow: visible; }
+    table, tbody { display: block; }
+    thead, colgroup { display: none; }
+    tbody tr { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px 10px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; animation: none; }
+    tbody tr:last-child { margin-bottom: 0; }
+    tbody tr.changed { background: #eaf3ff; }
+    tbody td { padding: 0; border: 0; text-align: left; font-size: 16px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+    tbody td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+    td.truck { grid-column: 1 / 3; font-size: 19px; font-weight: 700; align-self: center; }
+    .type { position: static; display: inline-block; margin-left: 8px; font-size: 12px; vertical-align: middle; }
+    td.status { grid-row: 1; grid-column: 3; justify-self: end; align-self: center; padding: 4px 8px; border-radius: 6px; font-size: 13px; white-space: nowrap; }
+    .empty { font-size: 16px; }
+    .modal { width: calc(100vw - 24px); font-size: 16px; }
+    .modal h3 button { min-width: 44px; min-height: 40px; }
+    .modal .pick input { min-width: 0; min-height: 44px; }
+    .modal li { min-height: 44px; align-items: center; }
+  }
 </style>
 </head>
 <body>
@@ -170,8 +211,8 @@
 })();
 </script>
 
-<script src="assets/config.js?v=20261228090326"></script>
-<script src="assets/build/vendor.js?v=20261228090326"></script>
-<script src="assets/build/dashboard.js?v=20261228090326"></script>
+<script src="assets/config.js?v=20270102142802"></script>
+<script src="assets/build/vendor.js?v=20270102142802"></script>
+<script src="assets/build/dashboard.js?v=20270102142802"></script>
 </body>
 </html>

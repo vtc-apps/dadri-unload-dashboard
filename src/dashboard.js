@@ -23,7 +23,11 @@
     }
   }
 
+  // Phones scroll through all trucks (same rule as the phone styles in index.html); TVs turn pages
+  const phone = window.matchMedia("(max-width: 760px), (max-width: 960px) and (max-height: 480px)");
+
   function rowsPerPage() {
+    if (phone.matches) return Math.max(1, rows.length);
     const wrap = $("wrap");
     const head = wrap.querySelector("thead").offsetHeight || 40;
     const sample = wrap.querySelector("tbody tr");
@@ -49,12 +53,12 @@
       const typeTag = r.operation_type === "loading" ? '<span class="type">LOAD</span>' : "";
       return `<tr class="${recentlyChanged.has(r.id) ? "changed" : ""}">
         <td class="truck">${esc(r.truck_no)}${typeTag}</td>
-        <td>${esc((r.depot || "").toUpperCase())}</td>
-        <td>${fmtNum(r.cases)}</td>
-        <td>${hhmm(r.start_time)}</td>
-        <td>${hhmm(r.end_time)}</td>
-        <td>${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
-        <td>${r.manpower ?? "--"}</td>
+        <td data-l="DEPOT">${esc((r.depot || "").toUpperCase())}</td>
+        <td data-l="CASES">${fmtNum(r.cases)}</td>
+        <td data-l="START">${hhmm(r.start_time)}</td>
+        <td data-l="END">${hhmm(r.end_time)}</td>
+        <td data-l="TIME">${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
+        <td data-l="MANPOWER">${r.manpower ?? "--"}</td>
         <td class="status ${r.status}"><span class="dot"></span>${label}</td>
       </tr>`;
     };

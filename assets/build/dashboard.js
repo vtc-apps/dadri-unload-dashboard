@@ -18,7 +18,9 @@
       setTimeout(() => el.classList.remove("flash"), 700);
     }
   }
+  const phone = window.matchMedia("(max-width: 760px), (max-width: 960px) and (max-height: 480px)");
   function rowsPerPage() {
+    if (phone.matches) return Math.max(1, rows.length);
     const wrap = $("wrap");
     const head = wrap.querySelector("thead").offsetHeight || 40;
     const sample = wrap.querySelector("tbody tr");
@@ -39,16 +41,7 @@
       var _a;
       const label = r.status.toUpperCase();
       const typeTag = r.operation_type === "loading" ? '<span class="type">LOAD</span>' : "";
-      return `<tr class="${recentlyChanged.has(r.id) ? "changed" : ""}">
-        <td class="truck">${esc(r.truck_no)}${typeTag}</td>
-        <td>${esc((r.depot || "").toUpperCase())}</td>
-        <td>${fmtNum(r.cases)}</td>
-        <td>${hhmm(r.start_time)}</td>
-        <td>${hhmm(r.end_time)}</td>
-        <td>${r.status === "pending" ? "--" : duration(r.start_time, r.end_time)}</td>
-        <td>${(_a = r.manpower) != null ? _a : "--"}</td>
-        <td class="status ${r.status}"><span class="dot"></span>${label}</td>
-      </tr>`;
+      return '<tr class="'.concat(recentlyChanged.has(r.id) ? "changed" : "", '">\n        <td class="truck">').concat(esc(r.truck_no)).concat(typeTag, '</td>\n        <td data-l="DEPOT">').concat(esc((r.depot || "").toUpperCase()), '</td>\n        <td data-l="CASES">').concat(fmtNum(r.cases), '</td>\n        <td data-l="START">').concat(hhmm(r.start_time), '</td>\n        <td data-l="END">').concat(hhmm(r.end_time), '</td>\n        <td data-l="TIME">').concat(r.status === "pending" ? "--" : duration(r.start_time, r.end_time), '</td>\n        <td data-l="MANPOWER">').concat((_a = r.manpower) != null ? _a : "--", '</td>\n        <td class="status ').concat(r.status, '"><span class="dot"></span>').concat(label, "</td>\n      </tr>");
     };
     const tbody = $("rows");
     tbody.innerHTML = sorted.slice(0, 1).map(html).join("");
@@ -56,7 +49,7 @@
     const pages = Math.max(1, Math.ceil(sorted.length / per));
     if (page >= pages) page = 0;
     tbody.innerHTML = sorted.slice(page * per, page * per + per).map(html).join("");
-    $("pager").textContent = pages > 1 ? `Page ${page + 1} / ${pages}` : "";
+    $("pager").textContent = pages > 1 ? "Page ".concat(page + 1, " / ").concat(pages) : "";
     render.pages = pages;
   }
   async function load() {
@@ -119,14 +112,14 @@
   }, PAGE_SECONDS * 1e3);
   window.addEventListener("resize", render);
   const shift = (ymd, n) => {
-    const d = /* @__PURE__ */ new Date(`${ymd}T12:00:00+05:30`);
+    const d = new Date("".concat(ymd, "T12:00:00+05:30"));
     d.setDate(d.getDate() + n);
     return d.toISOString().slice(0, 10);
   };
   function setMode() {
     const hist = !!fixedDate;
     document.body.classList.toggle("history", hist);
-    $("subText").textContent = hist ? `PREVIOUS DATA \u2013 ${prettyDate(day)}` : "LIVE OPERATION STATUS";
+    $("subText").textContent = hist ? "PREVIOUS DATA \u2013 ".concat(prettyDate(day)) : "LIVE OPERATION STATUS";
     $("kTrucksLabel").textContent = hist ? "Trucks" : "Truck Today";
     $("liveBtn").style.display = hist ? "" : "none";
     $("prevDayBtn").style.display = $("nextDayBtn").style.display = hist ? "" : "none";
@@ -153,7 +146,7 @@
     $("dayList").innerHTML = '<li class="meta">Loading\u2026</li>';
     try {
       const days = (await recentDays(60)).filter((d) => d.date < todayIST());
-      $("dayList").innerHTML = days.length ? days.map((d) => `<li data-d="${d.date}"><b>${prettyDate(d.date)}</b><span class="meta">${d.trucks} truck${d.trucks === 1 ? "" : "s"} \xB7 ${fmtNum(d.cases)} cases</span></li>`).join("") : '<li class="meta">No previous data yet.</li>';
+      $("dayList").innerHTML = days.length ? days.map((d) => '<li data-d="'.concat(d.date, '"><b>').concat(prettyDate(d.date), '</b><span class="meta">').concat(d.trucks, " truck").concat(d.trucks === 1 ? "" : "s", " \xB7 ").concat(fmtNum(d.cases), " cases</span></li>")).join("") : '<li class="meta">No previous data yet.</li>';
     } catch (e) {
       $("dayList").innerHTML = '<li class="meta">Could not load dates.</li>';
     }
